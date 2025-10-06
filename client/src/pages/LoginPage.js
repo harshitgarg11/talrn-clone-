@@ -30,7 +30,7 @@ const LoginPage = () => {
         setIsLoading(true);
 
         try {
-            await axios.post('http://localhost:5001/api/login', { email, password });
+            await axios.post('https://talrn-clone-mv2m.onrender.com/api/login', { email, password });
             console.log(`Login attempt for ${email} was successful.`);
             navigate('/success');
         } catch (err) {
@@ -44,7 +44,7 @@ const LoginPage = () => {
         setError('');
         setIsLoading(true);
         try {
-            await axios.post('http://localhost:5001/api/login/forgot-password', { email });
+            await axios.post('https://talrn-clone-mv2m.onrender.com/api/login/forgot-password', { email });
             setIsLoading(false);
             setStep(4); // Move to OTP verification
         } catch (err) {
@@ -58,7 +58,7 @@ const LoginPage = () => {
         setError('');
         setIsLoading(true);
         try {
-            await axios.post('http://localhost:5001/api/login/verify-otp', { email, otp });
+            await axios.post('https://talrn-clone-mv2m.onrender.com/api/login/verify-otp', { email, otp });
             setIsLoading(false);
             setStep(5); // Move to new password step
         } catch (err) {
@@ -81,7 +81,7 @@ const LoginPage = () => {
         setIsLoading(true);
 
         try {
-            await axios.post('https://talrn-clone-mv2m.onrender.com/', { email, password: newPassword });
+            await axios.post('https://talrn-clone-mv2m.onrender.com/api/login/reset-password', { email, password: newPassword });
             // On success, redirect to the initial login step with a success message (optional)
             setIsLoading(false);
             setStep(1);

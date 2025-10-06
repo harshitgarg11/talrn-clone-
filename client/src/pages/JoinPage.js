@@ -27,7 +27,7 @@ const JoinPage = () => {
     setEmail(workEmail);
 
     try {
-        await axios.post('[https://talrn-clone-mv2m.onrender.com/api/join/send-otp](https://talrn-clone-mv2m.onrender.com/api/join/send-otp)', { email: workEmail });
+        await axios.post('https://talrn-clone-mv2m.onrender.com/api/join/send-otp', { email: workEmail });
         setIsLoading(false);
         setStep(2); // Move to OTP verification step
     } catch (err) {
@@ -48,7 +48,7 @@ const JoinPage = () => {
     }
 
     try {
-        await axios.post('http://localhost:5001/api/join/verify-otp', { email, otp });
+        await axios.post('https://talrn-clone-mv2m.onrender.com/api/join/verify-otp', { email, otp });
         navigate('/success');
     } catch (err) {
         setIsLoading(false);
