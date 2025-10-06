@@ -4,25 +4,25 @@ const nodemailer = require('nodemailer');
 const cors = require('cors');
 
 const app = express();
-app.use(cors());
+app.use(cors()); 
 app.use(express.json());
 
 const PORT = process.env.PORT || 5001;
 
-// In-memory storage for OTPs. In a real app, use a database.
+// In-memory storage for OTPs. In a real app, use a database like Redis.
 const otpStorage = {};
 
-// 1. Nodemailer Transporter Setup for GMAIL
-// This now uses your Gmail account to send emails.
+// 1. Nodemailer Transporter Setup using Gmail
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
-    user: process.env.GMAIL_USER, // Your Gmail address from .env file
-    pass: process.env.GMAIL_PASS, // Your Gmail App Password from .env file
+    user: process.env.GMAIL_USER,
+    pass: process.env.GMAIL_APP_PASS,
   },
 });
 
-// 2. API Endpoint to send OTP
+// -- Join/Vendor Registration Endpoints --
+
 app.post('/api/join/send-otp', async (req, res) => {
   const { email } = req.body;
   if (!email) {
@@ -32,70 +32,107 @@ app.post('/api/join/send-otp', async (req, res) => {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
   otpStorage[email] = { otp, timestamp: Date.now() + 300000 }; // 5-minute expiry
 
-  console.log(`Generated OTP for ${email}: ${otp}`);
+  console.log(`Generated registration OTP for ${email}: ${otp}`);
 
   const mailOptions = {
     from: `"Talrn Clone" <${process.env.GMAIL_USER}>`,
-    to: email, // The user's email address
-    subject: 'Your One-Time Password (OTP) for Talrn',
-    html: `
-        <div style="font-family: sans-serif; text-align: center; padding: 20px;">
-            <h2>Welcome to Talrn!</h2>
-            <p>Your One-Time Password (OTP) is:</p>
-            <p style="font-size: 24px; font-weight: bold; letter-spacing: 2px;">${otp}</p>
-            <p>This OTP is valid for 5 minutes.</p>
-        </div>
-    `,
+    to: email,
+    subject: 'Your One-Time Password (OTP) for Talrn Registration',
+    html: `<p>Your One-Time Password (OTP) is: <strong>${otp}</strong></p>`,
   };
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log('Email sent successfully to ' + email);
     res.status(200).json({ message: 'OTP sent successfully' });
   } catch (error) {
     console.error('Error sending email:', error);
-    res.status(500).json({ message: 'Failed to send OTP. Check server credentials.' });
+    res.status(500).json({ message: 'Failed to send OTP' });
   }
 });
 
-// 3. API Endpoint to verify OTP
 app.post('/api/join/verify-otp', (req, res) => {
   const { email, otp } = req.body;
-  if (!email || !otp) {
-    return res.status(400).json({ message: 'Email and OTP are required' });
-  }
-
   const storedOtpData = otpStorage[email];
 
-  if (!storedOtpData) {
-    return res.status(400).json({ message: 'Invalid OTP or email. Please try again.' });
+  if (!storedOtpData || storedOtpData.otp !== otp || Date.now() > storedOtpData.timestamp) {
+    return res.status(400).json({ message: 'Invalid or expired OTP.' });
   }
 
-  if (Date.now() > storedOtpData.timestamp) {
-    delete otpStorage[email];
-    return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
-  }
-
-  if (storedOtpData.otp === otp) {
-    delete otpStorage[email];
-    res.status(200).json({ message: 'Registration successful!' });
-  } else {
-    res.status(400).json({ message: 'Invalid OTP. Please try again.' });
-  }
+  delete otpStorage[email];
+  res.status(200).json({ message: 'Registration successful!' });
 });
 
 
-// Mock Login Endpoint for /login page
+// -- Mock Login Endpoint --
+
 app.post('/api/login', (req, res) => {
     const { email, password } = req.body;
-    console.log(`Login attempt for email: ${email}`);
-
-    // In a real app, you would validate credentials against a database
-    if (password.length >= 6) {
-        res.status(200).json({ message: "Login successful!" });
+    // This is a mock validation. In a real app, you would check this against a database.
+    if (email && password && password.length >= 6) {
+        console.log(`Successful login for ${email}`);
+        res.status(200).json({ message: "Login Successful" });
     } else {
-        res.status(400).json({ message: "Invalid credentials" });
+        console.log(`Failed login for ${email}`);
+        res.status(401).json({ message: "Invalid email or password" });
     }
+});
+
+
+// -- New Forgot Password Endpoints --
+
+app.post('/api/login/forgot-password', async (req, res) => {
+    const { email } = req.body;
+    if (!email) {
+        return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    otpStorage[email] = { otp, timestamp: Date.now() + 300000 }; // 5-minute expiry
+
+    console.log(`Generated password reset OTP for ${email}: ${otp}`);
+
+    const mailOptions = {
+        from: `"Talrn Clone" <${process.env.GMAIL_USER}>`,
+        to: email,
+        subject: 'Your Password Reset Code',
+        html: `<p>Your password reset code is: <strong>${otp}</strong></p>`,
+    };
+
+    try {
+        await transporter.sendMail(mailOptions);
+        res.status(200).json({ message: 'Password reset code sent successfully' });
+    } catch (error) {
+        console.error('Error sending email:', error);
+        res.status(500).json({ message: 'Failed to send reset code' });
+    }
+});
+
+app.post('/api/login/verify-otp', (req, res) => {
+    const { email, otp } = req.body;
+    const storedOtpData = otpStorage[email];
+
+    if (!storedOtpData || storedOtpData.otp !== otp || Date.now() > storedOtpData.timestamp) {
+        return res.status(400).json({ message: 'Invalid or expired OTP.' });
+    }
+
+    // Don't delete the OTP yet, we need it for the final reset step
+    res.status(200).json({ message: 'OTP verified successfully.' });
+});
+
+app.post('/api/login/reset-password', (req, res) => {
+    const { email, password } = req.body;
+    
+    // In a real application, you would also verify the OTP again here
+    // or use a temporary token, but for this mock, we'll assume it's fine.
+    
+    if (!email || !password || password.length < 6) {
+        return res.status(400).json({ message: 'Invalid data for password reset.' });
+    }
+
+    console.log(`Password for ${email} has been reset.`);
+    delete otpStorage[email]; // Clean up OTP after use
+
+    res.status(200).json({ message: 'Password reset successfully!' });
 });
 
 
